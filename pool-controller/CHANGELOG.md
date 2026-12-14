@@ -1,5 +1,19 @@
 # Changelog
 
+## 1.0.27
+nodejs-poolController: v8.4.0 | dashPanel: latest | ser2net: v4.6.10 | gensio: v3.0.5
+
+- Add an opt-in read-only RS-485 mirror (`mirror_enabled`, off by default):
+  ser2net takes over the serial port, serves it to njspc on 127.0.0.1:9800
+  and relays the same traffic to one remote reader on port 9801
+  (`mirror_allowed_ip`, opt-in host port). The reader's writes are dropped,
+  and a reader that stops reading is disconnected after 30 seconds
+  (`timeout-on-os-queue`). Turning the option off returns njspc to direct
+  serial.
+- Build ser2net and gensio from source (Debian's are too old for
+  `timeout-on-os-queue`)
+- Move the base image from Debian bookworm to trixie
+
 ## 1.0.26
 nodejs-poolController: v8.4.0 | dashPanel: latest
 
