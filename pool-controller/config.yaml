@@ -1,6 +1,6 @@
 name: "Pool Controller"
 description: "Pentair pool equipment controller using nodejs-poolController with dashPanel UI"
-version: "1.0.27"
+version: "1.0.28"
 slug: pool-controller
 url: "https://github.com/jrhubott/ha-pool-controller"
 arch:
@@ -20,7 +20,7 @@ ports:
 ports_description:
   4200/tcp: "njspc REST API / Socket.IO (default port: 4200, clear to disable)"
   5150/tcp: "dashPanel UI (default port: 5150, clear to disable)"
-  9801/tcp: "RS-485 mirror, read-only (needs Mirror RS-485 on; suggested 9801, clear to disable)"
+  9801/tcp: "RS-485 mirror, read-only unless Relay mode is on (needs Mirror RS-485 on; suggested 9801, clear to disable)"
 map:
   - share:rw
 uart: true
@@ -34,6 +34,7 @@ options:
   mqtt_password: ""
   mirror_enabled: false
   mirror_allowed_ip: ""
+  mirror_writable: false
 schema:
   serial_port: device(subsystem=tty)
   log_level: list(error|warn|info|debug|silly)
@@ -44,3 +45,4 @@ schema:
   mqtt_password: password?
   mirror_enabled: bool
   mirror_allowed_ip: str?
+  mirror_writable: bool

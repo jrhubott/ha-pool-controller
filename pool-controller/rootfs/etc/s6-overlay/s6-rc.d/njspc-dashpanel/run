@@ -1,7 +1,14 @@
 #!/command/with-contenv bashio
-bashio::log.info "Starting nodejs-poolController dashPanel..."
 cd /app/dashpanel || bashio::exit.nok "Could not change to /app/dashpanel"
 
+# In relay mode this add-on's njspc doesn't run, so there is nothing to show
+# (and nothing here may send commands).
+if bashio::config.true 'mirror_writable'; then
+    bashio::log.info "Relay mode on: dashPanel stays stopped"
+    exec sleep infinity
+fi
+
+bashio::log.info "Starting nodejs-poolController dashPanel..."
 bashio::log.info "Waiting for njspc-controller on port 4200..."
 while ! (echo > /dev/tcp/localhost/4200) 2>/dev/null; do sleep 1; done
 

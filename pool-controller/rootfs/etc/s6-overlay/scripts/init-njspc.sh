@@ -30,6 +30,7 @@ MQTT_USERNAME=$(bashio::config 'mqtt_username')
 MQTT_PASSWORD=$(bashio::config 'mqtt_password')
 MIRROR_ENABLED=$(bashio::config 'mirror_enabled')
 MIRROR_ALLOWED_IP=$(bashio::config 'mirror_allowed_ip')
+MIRROR_WRITABLE=$(bashio::config 'mirror_writable')
 bashio::log.info "Serial port:  ${SERIAL_PORT}"
 bashio::log.info "Log level:    ${LOG_LEVEL}"
 bashio::log.info "MQTT enabled: ${MQTT_ENABLED}"
@@ -65,8 +66,20 @@ fi
 # sends (no-acc-to-con), so the reader can never transmit on the bus.
 # Off: njspc opens the serial port directly, as before. Both branches set the
 # port fields every start, so turning the option off restores direct serial.
+# Relay mode (mirror_writable): this add-on's njspc and dashPanel don't run
+# (their run scripts check the option) and the mirror passes the remote
+# controller's writes to the bus, so exactly one controller transmits. A
+# writable port must be limited to one host, so it needs an allowed IP.
 # ---------------------------------------------------------------------------
 mkdir -p /data/ser2net
+if [ "${MIRROR_WRITABLE}" = "true" ]; then
+    if [ "${MIRROR_ENABLED}" != "true" ]; then
+        bashio::exit.nok "Relay mode needs Mirror RS-485 on"
+    fi
+    if [ -z "${MIRROR_ALLOWED_IP}" ]; then
+        bashio::exit.nok "Relay mode needs Mirror Allowed IP: a writable bus port is never open to any host"
+    fi
+fi
 if [ "${MIRROR_ENABLED}" = "true" ]; then
     if [ -z "${SERIAL_PORT}" ]; then
         bashio::exit.nok "The mirror needs a serial port"
@@ -79,6 +92,11 @@ if [ "${MIRROR_ENABLED}" = "true" ]; then
     else
         MIRROR_REMADDR=""
         bashio::log.warning "Mirror allowed IP is empty: any host that can reach port 9801 can read the bus"
+    fi
+    if [ "${MIRROR_WRITABLE}" = "true" ]; then
+        MIRROR_DROP_WRITES=""
+    else
+        MIRROR_DROP_WRITES="    no-acc-to-con: true"
     fi
     cat > /data/ser2net/ser2net.yaml <<EOF
 %YAML 1.1
@@ -101,7 +119,7 @@ connection: &mirror
   options:
     max-connections: 1
     kickolduser: true
-    no-acc-to-con: true
+${MIRROR_DROP_WRITES}
     timeout-on-os-queue: true
 ${MIRROR_REMADDR}
 EOF
@@ -111,7 +129,11 @@ EOF
       | .controller.comms.netHost = "127.0.0.1"
       | .controller.comms.netPort = 9800' \
         /share/pool-controller/njspc/config.json > "${tmp}" && mv "${tmp}" /share/pool-controller/njspc/config.json
-    bashio::log.info "RS-485 mirror on: njspc uses ser2net on 127.0.0.1:9800; mirror on port 9801 (allowed: ${MIRROR_ALLOWED_IP:-any})"
+    if [ "${MIRROR_WRITABLE}" = "true" ]; then
+        bashio::log.warning "Relay mode on: this add-on's njspc and dashPanel stay stopped; ${MIRROR_ALLOWED_IP} controls the bus through port 9801"
+    else
+        bashio::log.info "RS-485 mirror on: njspc uses ser2net on 127.0.0.1:9800; mirror on port 9801 (allowed: ${MIRROR_ALLOWED_IP:-any})"
+    fi
 else
     rm -f /data/ser2net/ser2net.yaml
     # Undo only what the mirror set, so other port types (ScreenLogic, a

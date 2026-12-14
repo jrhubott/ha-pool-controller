@@ -57,7 +57,7 @@ Both services run inside one Docker container managed by **s6-overlay** (the ini
 - **njspc-controller** (longrun): nodejs-poolController process, listens on port 4200, communicates with Pentair equipment via RS-485 serial
 - **njspc-dashpanel** (longrun): dashPanel web UI, listens on port 5150, connects to the controller on `localhost:4200`
 - **init-njspc** (oneshot): runs first, bridges HA add-on options → njspc `config.json`, and writes `/data/ser2net/ser2net.yaml` when the mirror is on
-- **ser2net** (longrun): with `mirror_enabled`, owns the serial port and serves it to njspc on `127.0.0.1:9800` plus a write-dropped mirror on 9801; idles otherwise. Never probe 9800 by connecting and sending data: every byte goes onto the RS-485 bus
+- **ser2net** (longrun): with `mirror_enabled`, owns the serial port and serves it to njspc on `127.0.0.1:9800` plus a write-dropped mirror on 9801; idles otherwise. Never probe 9800 by connecting and sending data: every byte goes onto the RS-485 bus. With `mirror_writable` (relay mode) the mirror omits `no-acc-to-con` and the njspc-controller and njspc-dashpanel services `exec sleep infinity`, so only the remote controller transmits; init refuses relay mode without `mirror_enabled` and `mirror_allowed_ip`
 
 The dashPanel is the ingress entry point (HA sidebar, port 5150) — it is **not** exposed on the host network, only accessible through HA's ingress proxy. The controller API (port 4200) defaults to disabled; users opt-in via the add-on's Network configuration in the HA UI.
 

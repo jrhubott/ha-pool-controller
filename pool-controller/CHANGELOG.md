@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.0.28
+nodejs-poolController: v8.4.0 | dashPanel: latest | ser2net: v4.6.10 | gensio: v3.0.5
+
+- Add relay mode (`mirror_writable`, off by default, needs `mirror_enabled` and
+  `mirror_allowed_ip`): this add-on's nodejs-poolController and dashPanel stay
+  stopped and the mirror on port 9801 passes the remote controller's writes to
+  the bus, so a replacement controller can take over before any wire moves.
+  The add-on refuses to start in relay mode without an allowed IP. Turn it off
+  and restart to take control back.
+
 ## 1.0.27
 nodejs-poolController: v8.4.0 | dashPanel: latest | ser2net: v4.6.10 | gensio: v3.0.5
 

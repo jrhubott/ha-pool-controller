@@ -52,7 +52,7 @@ and set the desired host port(s):
 |------|---------|-------------------|
 | `4200/tcp` | njspc REST API / Socket.IO — for external integrations (MQTT, SmartThings, REST) | 4200 |
 | `5150/tcp` | dashPanel UI — for direct browser access without HA ingress | 5150 |
-| `9801/tcp` | RS-485 mirror, read-only — only with **Mirror RS-485** on (below) | 9801 |
+| `9801/tcp` | RS-485 mirror — only with **Mirror RS-485** on (below); read-only unless **Relay mode** is on | 9801 |
 
 Save and restart the add-on. Clear a field to disable that port again.
 
@@ -68,7 +68,8 @@ add-on stays in control. Only one RS-485 adapter needs to be wired.
 | Option | Description |
 |--------|-------------|
 | `mirror_enabled` | Off by default. When on, ser2net takes over the serial port |
-| `mirror_allowed_ip` | IPv4 address of the one host allowed to connect to the mirror. Blank allows any host |
+| `mirror_allowed_ip` | IPv4 address of the one host allowed to connect to the mirror. Blank allows any host (not allowed in relay mode) |
+| `mirror_writable` | **Relay mode**, off by default. Hands control of the bus to the remote controller (below) |
 
 How it works:
 
@@ -85,6 +86,20 @@ On the remote nodejs-poolController, set the RS-485 port to a network connection
 
 Turning the option off returns this add-on to opening the serial port directly.
 ser2net's generated config is in `/data/ser2net/ser2net.yaml`.
+
+#### Relay mode (handing control to the remote controller)
+
+With **Relay mode** (`mirror_writable`) on, the remote controller on the mirror port
+becomes the pool controller while the wires stay on this add-on's adapter:
+
+- This add-on's nodejs-poolController and dashPanel don't start, so only one
+  controller ever transmits on the bus. The **Pool** sidebar panel shows nothing.
+- The mirror passes the remote controller's writes to the bus.
+- It needs **Mirror RS-485** on and a **Mirror Allowed IP**; the add-on refuses to
+  start otherwise, because port 9801 then controls your pool equipment. The link has
+  no TLS: use it only on a network you trust, and only for as long as you need it.
+
+Turn **Relay mode** off and restart the add-on to take control back.
 
 ## Accessing the UI
 

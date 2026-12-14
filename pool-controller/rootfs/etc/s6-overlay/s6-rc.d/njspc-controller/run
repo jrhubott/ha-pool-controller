@@ -1,6 +1,13 @@
 #!/command/with-contenv bashio
-bashio::log.info "Starting nodejs-poolController..."
 cd /app/njspc || bashio::exit.nok "Could not change to /app/njspc"
+
+# Relay mode hands the bus to the remote controller on the mirror port; this
+# njspc must never transmit alongside it, so it doesn't start at all.
+if bashio::config.true 'mirror_writable'; then
+    bashio::log.info "Relay mode on: nodejs-poolController stays stopped"
+    exec sleep infinity
+fi
+bashio::log.info "Starting nodejs-poolController..."
 
 # With the mirror on, njspc reaches the RS-485 port through ser2net on
 # 127.0.0.1:9800. Wait until ser2net is listening; check the socket table
