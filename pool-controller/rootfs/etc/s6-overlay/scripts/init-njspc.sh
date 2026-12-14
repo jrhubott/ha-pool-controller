@@ -28,6 +28,8 @@ MQTT_HOST=$(bashio::config 'mqtt_host')
 MQTT_PORT=$(bashio::config 'mqtt_port')
 MQTT_USERNAME=$(bashio::config 'mqtt_username')
 MQTT_PASSWORD=$(bashio::config 'mqtt_password')
+MIRROR_ENABLED=$(bashio::config 'mirror_enabled')
+MIRROR_ALLOWED_IP=$(bashio::config 'mirror_allowed_ip')
 bashio::log.info "Serial port:  ${SERIAL_PORT}"
 bashio::log.info "Log level:    ${LOG_LEVEL}"
 bashio::log.info "MQTT enabled: ${MQTT_ENABLED}"
@@ -53,6 +55,75 @@ if [ -n "${SERIAL_PORT}" ]; then
         '.controller.comms.rs485Port = $port' \
         /share/pool-controller/njspc/config.json > "${tmp}" && mv "${tmp}" /share/pool-controller/njspc/config.json
     bashio::log.info "Set njspc serial port to ${SERIAL_PORT}"
+fi
+
+# ---------------------------------------------------------------------------
+# RS-485 mirror (optional)
+# On: ser2net owns the serial port. Its "bus" connection serves njspc on
+# 127.0.0.1:9800 (read and write); its "mirror" connection relays the same
+# traffic on port 9801 to one remote reader and drops anything the reader
+# sends (no-acc-to-con), so the reader can never transmit on the bus.
+# Off: njspc opens the serial port directly, as before. Both branches set the
+# port fields every start, so turning the option off restores direct serial.
+# ---------------------------------------------------------------------------
+mkdir -p /data/ser2net
+if [ "${MIRROR_ENABLED}" = "true" ]; then
+    if [ -z "${SERIAL_PORT}" ]; then
+        bashio::exit.nok "The mirror needs a serial port"
+    fi
+    if [ -n "${MIRROR_ALLOWED_IP}" ]; then
+        if ! [[ "${MIRROR_ALLOWED_IP}" =~ ^([0-9]{1,3}\.){3}[0-9]{1,3}$ ]]; then
+            bashio::exit.nok "Mirror allowed IP must be an IPv4 address: ${MIRROR_ALLOWED_IP}"
+        fi
+        MIRROR_REMADDR="    remaddr: ${MIRROR_ALLOWED_IP},0"
+    else
+        MIRROR_REMADDR=""
+        bashio::log.warning "Mirror allowed IP is empty: any host that can reach port 9801 can read the bus"
+    fi
+    cat > /data/ser2net/ser2net.yaml <<EOF
+%YAML 1.1
+---
+# Written by init-njspc.sh at every start; edits are overwritten.
+connection: &bus
+  accepter: tcp,127.0.0.1,9800
+  connector: serialdev,${SERIAL_PORT},9600n81,local
+  options:
+    # njspc, the mirror relay, and one spare for a reconnect that
+    # arrives before the old session is torn down
+    max-connections: 3
+
+connection: &mirror
+  accepter: tcp,9801
+  connector: tcp,127.0.0.1,9800
+  # Drop a reader that goes quiet or stops draining its TCP queue
+  # (timeout-on-os-queue), so it can't flow-control the bus connection.
+  timeout: 30
+  options:
+    max-connections: 1
+    kickolduser: true
+    no-acc-to-con: true
+    timeout-on-os-queue: true
+${MIRROR_REMADDR}
+EOF
+    tmp=$(mktemp)
+    jq '.controller.comms.type = "netConnect"
+      | .controller.comms.netConnect = true
+      | .controller.comms.netHost = "127.0.0.1"
+      | .controller.comms.netPort = 9800' \
+        /share/pool-controller/njspc/config.json > "${tmp}" && mv "${tmp}" /share/pool-controller/njspc/config.json
+    bashio::log.info "RS-485 mirror on: njspc uses ser2net on 127.0.0.1:9800; mirror on port 9801 (allowed: ${MIRROR_ALLOWED_IP:-any})"
+else
+    rm -f /data/ser2net/ser2net.yaml
+    # Undo only what the mirror set, so other port types (ScreenLogic, a
+    # user's own network connection) are left alone.
+    tmp=$(mktemp)
+    jq 'if .controller.comms.netConnect == true
+          and .controller.comms.netHost == "127.0.0.1"
+          and .controller.comms.netPort == 9800
+        then .controller.comms.type = "local" | .controller.comms.netConnect = false
+        else . end' \
+        /share/pool-controller/njspc/config.json > "${tmp}" && mv "${tmp}" /share/pool-controller/njspc/config.json
+    bashio::log.info "RS-485 mirror off: njspc uses its own port settings (${SERIAL_PORT})"
 fi
 
 # Patch log level into config

@@ -30,3 +30,16 @@ configuration:
     name: MQTT Password
     description: >-
       Password for authenticating with the MQTT broker. Leave blank if not required.
+  mirror_enabled:
+    name: Mirror RS-485
+    description: >-
+      Share the RS-485 bus read-only with one other controller over the
+      network, for testing a replacement. ser2net takes over the serial port
+      and serves it to this add-on's controller; the mirror port (9801, set
+      under Network) receives every packet, and anything sent to it is
+      discarded. Turn off to go back to direct serial.
+  mirror_allowed_ip:
+    name: Mirror Allowed IP
+    description: >-
+      IPv4 address of the one host allowed to read the mirror (e.g.
+      192.168.0.72). Leave blank to allow any host that can reach port 9801.

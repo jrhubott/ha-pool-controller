@@ -13,7 +13,7 @@ Use `podman` (not docker) for local builds. On an arm64 Mac, use the `aarch64` b
 ```bash
 # Build for aarch64 (local dev/testing on arm64 Mac)
 podman build \
-  --build-arg BUILD_FROM=ghcr.io/home-assistant/aarch64-base-debian:bookworm \
+  --build-arg BUILD_FROM=ghcr.io/home-assistant/aarch64-base-debian:trixie \
   --build-arg NJSPC_REF=v8.4.0 \
   --build-arg DASHPANEL_TAG=latest \
   -t pool-controller:local \
@@ -21,7 +21,7 @@ podman build \
 
 # Build for amd64 (CI / x86 hosts only)
 podman build \
-  --build-arg BUILD_FROM=ghcr.io/home-assistant/amd64-base-debian:bookworm \
+  --build-arg BUILD_FROM=ghcr.io/home-assistant/amd64-base-debian:trixie \
   --build-arg NJSPC_REF=v8.4.0 \
   --build-arg DASHPANEL_TAG=latest \
   -t pool-controller:local-amd64 \
@@ -56,15 +56,17 @@ Both services run inside one Docker container managed by **s6-overlay** (the ini
 
 - **njspc-controller** (longrun): nodejs-poolController process, listens on port 4200, communicates with Pentair equipment via RS-485 serial
 - **njspc-dashpanel** (longrun): dashPanel web UI, listens on port 5150, connects to the controller on `localhost:4200`
-- **init-njspc** (oneshot): runs first, bridges HA add-on options → njspc `config.json`
+- **init-njspc** (oneshot): runs first, bridges HA add-on options → njspc `config.json`, and writes `/data/ser2net/ser2net.yaml` when the mirror is on
+- **ser2net** (longrun): with `mirror_enabled`, owns the serial port and serves it to njspc on `127.0.0.1:9800` plus a write-dropped mirror on 9801; idles otherwise. Never probe 9800 by connecting and sending data: every byte goes onto the RS-485 bus
 
 The dashPanel is the ingress entry point (HA sidebar, port 5150) — it is **not** exposed on the host network, only accessible through HA's ingress proxy. The controller API (port 4200) defaults to disabled; users opt-in via the add-on's Network configuration in the HA UI.
 
-### Dockerfile: 3-stage build
+### Dockerfile: 4-stage build
 
+0. **ser2net-build** (`$BUILD_FROM`): builds gensio (`GENSIO_REF`) and ser2net (`SER2NET_REF`) from source for the optional RS-485 mirror; Debian's packages are too old for `timeout-on-os-queue`
 1. **controller-build** (`node:20-bookworm-slim`): clones njspc at `NJSPC_REF` (git tag or branch), applies any `.patch` files from `patches/`, runs `npm ci && npm run build && npm prune --production`
 2. **dashpanel** (`ghcr.io/rstrouse/njspc-dash:${DASHPANEL_TAG}`): referenced only as a `COPY --from` source
-3. **Final** (`$BUILD_FROM` = HA Debian base): installs Node.js 20 + jq, copies built artifacts from both prior stages, copies `rootfs/` into the container filesystem
+3. **Final** (`$BUILD_FROM` = HA Debian base): installs Node.js 20 + jq, copies built artifacts from the prior stages, copies `rootfs/` into the container filesystem
 
 ### Configuration flow
 
@@ -109,7 +111,7 @@ rm -rf /tmp/njspc-test
 # Build to confirm patch applies and TypeScript compiles
 cd /Users/jrhubott/Repositories/ha-pool-controller
 podman build \
-  --build-arg BUILD_FROM=ghcr.io/home-assistant/aarch64-base-debian:bookworm \
+  --build-arg BUILD_FROM=ghcr.io/home-assistant/aarch64-base-debian:trixie \
   --build-arg NJSPC_REF=v8.4.0 \
   --build-arg DASHPANEL_TAG=latest \
   -t pool-controller:local \
@@ -124,7 +126,7 @@ When updating `NJSPC_REF` to a new version, regenerate all patches against the n
 |------|---------|
 | `pool-controller/config.yaml` | Add-on metadata, ingress config, port mappings, options schema |
 | `pool-controller/build.yaml` | Maps amd64/aarch64 to HA Debian base images |
-| `pool-controller/Dockerfile` | 3-stage build |
+| `pool-controller/Dockerfile` | 4-stage build |
 | `pool-controller/DOCS.md` | User-facing documentation shown in the HA add-on UI |
 | `rootfs/etc/s6-overlay/scripts/init-njspc.sh` | Reads HA options, patches njspc config.json |
 | `rootfs/etc/s6-overlay/s6-rc.d/*/run` | s6 service entrypoints |

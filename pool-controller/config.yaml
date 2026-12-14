@@ -16,9 +16,11 @@ panel_title: "Pool"
 ports:
   4200/tcp: null
   5150/tcp: null
+  9801/tcp: null
 ports_description:
   4200/tcp: "njspc REST API / Socket.IO (default port: 4200, clear to disable)"
   5150/tcp: "dashPanel UI (default port: 5150, clear to disable)"
+  9801/tcp: "RS-485 mirror, read-only (needs Mirror RS-485 on; suggested 9801, clear to disable)"
 map:
   - share:rw
 uart: true
@@ -30,6 +32,8 @@ options:
   mqtt_port: 1883
   mqtt_username: ""
   mqtt_password: ""
+  mirror_enabled: false
+  mirror_allowed_ip: ""
 schema:
   serial_port: device(subsystem=tty)
   log_level: list(error|warn|info|debug|silly)
@@ -38,3 +42,5 @@ schema:
   mqtt_port: int?
   mqtt_username: str?
   mqtt_password: password?
+  mirror_enabled: bool
+  mirror_allowed_ip: str?

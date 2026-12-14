@@ -1,0 +1,8 @@
+#!/command/with-contenv bashio
+# ser2net owns the RS-485 port only when the mirror option is on; otherwise
+# njspc opens the port itself and this service just idles.
+if ! bashio::config.true 'mirror_enabled'; then
+    exec sleep infinity
+fi
+bashio::log.info "Starting ser2net (RS-485 mirror)..."
+exec /usr/local/sbin/ser2net -d -u -c /data/ser2net/ser2net.yaml

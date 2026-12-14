@@ -1,4 +1,15 @@
 #!/command/with-contenv bashio
 bashio::log.info "Starting nodejs-poolController..."
 cd /app/njspc || bashio::exit.nok "Could not change to /app/njspc"
+
+# With the mirror on, njspc reaches the RS-485 port through ser2net on
+# 127.0.0.1:9800. Wait until ser2net is listening; check the socket table
+# rather than connecting, because any byte sent to ser2net goes onto the bus.
+if bashio::config.true 'mirror_enabled'; then
+    bashio::log.info "Waiting for ser2net on 127.0.0.1:9800..."
+    until awk '$2 == "0100007F:2648" && $4 == "0A" { found = 1 } END { exit !found }' /proc/net/tcp; do
+        sleep 1
+    done
+fi
+
 exec node dist/app.js

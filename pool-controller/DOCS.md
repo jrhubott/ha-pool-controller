@@ -52,11 +52,39 @@ and set the desired host port(s):
 |------|---------|-------------------|
 | `4200/tcp` | njspc REST API / Socket.IO — for external integrations (MQTT, SmartThings, REST) | 4200 |
 | `5150/tcp` | dashPanel UI — for direct browser access without HA ingress | 5150 |
+| `9801/tcp` | RS-485 mirror, read-only — only with **Mirror RS-485** on (below) | 9801 |
 
 Save and restart the add-on. Clear a field to disable that port again.
 
 - API: `http://<ha-host>:4200`
 - dashPanel: `http://<ha-host>:5150`
+
+### RS-485 Mirror (testing a replacement controller)
+
+Turn on **Mirror RS-485** to let one other nodejs-poolController (for example a
+Raspberry Pi you plan to move the bus to) read every packet on the bus while this
+add-on stays in control. Only one RS-485 adapter needs to be wired.
+
+| Option | Description |
+|--------|-------------|
+| `mirror_enabled` | Off by default. When on, ser2net takes over the serial port |
+| `mirror_allowed_ip` | IPv4 address of the one host allowed to connect to the mirror. Blank allows any host |
+
+How it works:
+
+- ser2net opens the serial port and serves it to this add-on's controller on
+  `127.0.0.1:9800` (inside the container only), read and write as before.
+- A second ser2net connection relays the same traffic on port `9801`. Anything the
+  remote controller sends is **discarded**, so it can never transmit on the bus.
+- If the remote reader stops reading, ser2net drops it after 30 seconds
+  (`timeout-on-os-queue`), so it can't stall this add-on's connection.
+- Map host port `9801/tcp` under **Network** to make the mirror reachable.
+
+On the remote nodejs-poolController, set the RS-485 port to a network connection to
+`<home-assistant-ip>:9801` (`controller.comms.type: "netConnect"`).
+
+Turning the option off returns this add-on to opening the serial port directly.
+ser2net's generated config is in `/data/ser2net/ser2net.yaml`.
 
 ## Accessing the UI
 
